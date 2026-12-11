@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>¿Cuela o no cuela?</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: #1a1a1a;
+    color: #fff;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .screen {
+    width: 92%;
+    max-width: 420px;
+    display: none;
+    text-align: center;
+    animation: fade 0.3s ease;
+  }
+  .screen.active { display: block; }
+  @keyframes fade { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+  h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+  p { font-size: 1.1rem; line-height: 1.5; margin: 1rem 0; }
+  .btn {
+    background: #2a9d8f;
+    color: #fff;
+    border: none;
+    padding: 0.85rem 1.5rem;
+    font-size: 1.1rem;
+    border-radius: 10px;
+    cursor: pointer;
+    margin: 0.5rem 0.25rem;
+    width: 44%;
+  }
+  .btn:active { background: #21867a; }
+  .btn.full { width: 90%; }
+
+  .statement {
+    font-size: 1.25rem;
+    font-weight: 600;
+    background: #252525;
+    padding: 1.5rem;
+    border-radius: 14px;
+    margin: 1rem 0;
+    border-left: 6px solid #2a9d8f;
+  }
+
+  .score {
+    font-size: 1.3rem;
+    margin-bottom: 1rem;
+  }
+
+  .feedback {
+    padding: 2rem 1rem;
+    border-radius: 16px;
+    font-size: 1.2rem;
+    margin-bottom: 1rem;
+  }
+  .feedback.correct { background: #2ecc71; }
+  .feedback.wrong { background: #e74c3c; }
+
+  .turn-msg {
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin-bottom: 1.5rem;
+  }
+
+  .title-final {
+    font-size: 1.6rem;
+    font-weight: 800;
+    margin: 1rem 0;
+  }
+</style>
+</head>
+<body>
+
+<div id="inicio" class="screen active">
+  <h1>¿Cuela o no cuela?</h1>
+  <p>¿Cuántos jugadores son?</p>
+  <button class="btn full" onclick="iniciar(1)">1 jugador</button>
+  <button class="btn full" onclick="iniciar(2)">2 jugadores</button>
+</div>
+
+<div id="turno" class="screen">
+  <div class="turn-msg" id="turnoTexto">Pásale el móvil al Jugador <span id="jugadorTurno"></span></div>
+  <button class="btn full" onclick="siguientePregunta()">Continuar</button>
+</div>
+
+<div id="juego" class="screen">
+  <div class="score" id="score">Jugador 1: 0 &nbsp;|&nbsp; Jugador 2: 0</div>
+  <div class="statement" id="statement">Cargando afirmación...</div>
+  <div>
+    <button class="btn" onclick="responder(true)">Verdad</button>
+    <button class="btn" onclick="responder(false)">Mentira</button>
+  </div>
+</div>
+
+<div id="resultado" class="screen">
+  <div class="feedback" id="feedback"></div>
+  <p id="explicacion"></p>
+  <button class="btn full" onclick="avanzar()">Siguiente</button>
+</div>
+
+<div id="final" class="screen">
+  <h1 id="tituloFinal">¡Juego terminado!</h1>
+  <div class="score" id="scoreFinal">Marcador</div>
+  <button class="btn full" onclick="iniciar(jugadoresTotales)">Revancha</button>
+</div>
+
+<script>
+const preguntas = [
+  { texto: "En Harry Potter, el nombre de la escuela de magia es Hogwarts", correcta: true, expl: "Hogwarts es la Escuela de Magia y Hechicería donde estudian Harry Potter y sus amigos." },
+  { texto: "En Los Simpson, Milhouse es el mejor amigo de Bart", correcta: true, expl: "Milhouse Van Houten es el mejor amigo y compañero de travesuras de Bart Simpson." },
+  { texto: "Spider-Man pertenece al universo de Marvel Comics", correcta: true, expl: "Spider-Man fue creado por Stan Lee y Steve Ditko para Marvel en 1962." },
+  { texto: "La película Ratatouille está protagonizada por una rata que quiere ser chef", correcta: true, expl: "Remy es una rata con talento culinario que sueña con ser chef en un restaurante de París." },
+  { texto: "En Star Wars, Yoda es el padre de Luke Skywalker", correcta: false, expl: "Falso. El padre de Luke es Darth Vader (Anakin Skywalker); Yoda es un maestro Jedi." },
+  { texto: "Titanic fue dirigida por Steven Spielberg", correcta: false, expl: "Falso. Titanic fue dirigida por James Cameron, no por Steven Spielberg." },
+  { texto: "Frodo entrega el Anillo Único a Sauron al final de El Señor de los Anillos", correcta: false, expl: "Falso. Frodo destruye el Anillo en el Monte del Destino; nunca se lo entrega a Sauron." },
+  { texto: "Pulp Fiction fue rodada en blanco y negro", correcta: false, expl: "Falso. Pulp Fiction de Quentin Tarantino está rodada en color." }
+];
+
+let jugadoresTotales = 1;
+let jugadorActual = 1;
+let indice = 0;
+let puntajes = { 1: 0, 2: 0 };
+let respondiendo = false;
+
+function iniciar(n) {
+  jugadoresTotales = n;
+  jugadorActual = 1;
+  indice = 0;
+  puntajes = { 1: 0, 2: 0 };
+  ocultarTodas();
+  document.getElementById('inicio').classList.remove('active');
+  if (n === 2) {
+    mostrarTurno();
+  } else {
+    mostrarJuego();
+  }
+}
+
+function mostrarTurno() {
+  ocultarTodas();
+  document.getElementById('jugadorTurno').textContent = jugadorActual;
+  document.getElementById('turno').classList.add('active');
+}
+
+function mostrarJuego() {
+  ocultarTodas();
+  document.getElementById('juego').classList.add('active');
+  actualizarScore();
+  cargarPregunta();
+}
+
+function cargarPregunta() {
+  const p = preguntas[indice];
+  document.getElementById('statement').textContent = p.texto;
+  respondiendo = false;
+}
+
+function responder(esVerdad) {
+  if (respondiendo) return;
+  respondiendo = true;
+  const p = preguntas[indice];
+  const acierto = esVerdad === p.correcta;
+
+  if (acierto) {
+    puntajes[jugadorActual]++;
+  }
+
+  actualizarScore();
+
+  const fb = document.getElementById('feedback');
+  const exp = document.getElementById('explicacion');
+  fb.textContent = acierto ? "¡Correcto!" : "Incorrecto";
+  fb.className = "feedback " + (acierto ? "correct" : "wrong");
+  exp.textContent = p.expl;
+
+  ocultarTodas();
+  document.getElementById('resultado').classList.add('active');
+}
+
+function actualizarScore() {
+  const s = document.getElementById('score');
+  const sf = document.getElementById('scoreFinal');
+  s.textContent = `Jugador 1: ${puntajes[1]} &nbsp;|&nbsp; Jugador 2: ${puntajes[2]}`;
+  sf.textContent = `Jugador 1: ${puntajes[1]} &nbsp;|&nbsp; Jugador 2: ${puntajes[2]}`;
+}
+
+function avanzar() {
+  if (jugadoresTotales === 2) {
+    jugadorActual = jugadorActual === 1 ? 2 : 1;
+    indice++;
+    if (indice >= preguntas.length) {
+      finalizar();
+    } else {
+      mostrarTurno();
+    }
+  } else {
+    indice++;
+    if (indice >= preguntas.length) {
+      finalizar();
+    } else {
+      mostrarJuego();
+    }
+  }
+}
+
+function siguientePregunta() {
+  if (jugadoresTotales === 2 && indice < preguntas.length) {
+    mostrarJuego();
+  } else if (indice >= preguntas.length) {
+    finalizar();
+  } else {
+    mostrarJuego();
+  }
+}
+
+function finalizar() {
+  ocultarTodas();
+  const total = puntajes[1] + puntajes[2];
+  let titulo;
+  if (total === 8) titulo = "🎬 Experto en cine";
+  else if (total >= 6) titulo = "🍿 Cinéfano";
+  else if (total >= 4) titulo = "📺 Espectador ocasional";
+  else titulo = "🦥 Novato";
+
+  document.getElementById('tituloFinal').textContent = titulo;
+  document.getElementById('final').classList.add('active');
+}
+
+function ocultarTodas() {
+  document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
+}
+</script>
+
+</body>
+</html>
